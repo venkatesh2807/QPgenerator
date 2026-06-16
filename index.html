@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>IA Question Paper Generator — CIT</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#060e1a;--c1:#0a1525;--c2:#0d1c30;--c3:#071220;
+  --bd:#1a304f;--bd2:#1e3a5e;
+  --gold:#f59e0b;--gd:rgba(245,158,11,.09);--gl:rgba(245,158,11,.18);
+  --grn:#10b981;--grd:rgba(16,185,129,.08);
+  --blu:#3b82f6;--bld:rgba(59,130,246,.08);
+  --red:#ef4444;--rdd:rgba(239,68,68,.08);
+  --pur:#8b5cf6;
+  --tx:#e2e8f0;--mt:#4a6585;--sf:#7090b0;
+  --r:10px;--T:.16s ease;
+}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--tx);min-height:100vh;line-height:1.6}
+
+/* ── Header ─────────────────────────── */
+.hdr{background:linear-gradient(135deg,#050d18 0%,#091422 100%);
+  border-bottom:3px solid var(--gold);padding:12px 22px;
+  display:flex;align-items:center;gap:12px;
+  position:sticky;top:0;z-index:300;box-shadow:0 4px 22px rgba(0,0,0,.55)}
+.hico{width:40px;height:40px;background:var(--gold);border-radius:9px;
+  display:flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0;
+  box-shadow:0 0 14px rgba(245,158,11,.4)}
+.hdr h1{font-size:.98rem;font-weight:800;color:#fff}
+.hdr p{font-size:.63rem;color:#7dd3fc;margin-top:1px}
+.hbdg{margin-left:auto;background:var(--gd);border:1px solid var(--gold);
+  color:var(--gold);font-size:.59rem;font-weight:700;padding:3px 9px;
+  border-radius:99px;letter-spacing:.5px;white-space:nowrap}
+
+/* ── Step bar ───────────────────────── */
+.stepbar{display:flex;background:var(--c1);border-bottom:1px solid var(--bd);overflow-x:auto}
+.step{flex:1;min-width:90px;padding:9px 6px;text-align:center;font-size:.64rem;
+  font-weight:700;letter-spacing:.3px;color:var(--mt);cursor:pointer;
+  transition:all var(--T);border-right:1px solid var(--bd);white-space:nowrap;
+  position:relative}
+.step:last-child{border-right:none}
+.step.on{color:#93c5fd;background:var(--bld)}
+.step.on::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--gold)}
+.step.dn{color:#34d399}
+.step.dn::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--grn)}
+
+/* ── Wrap ───────────────────────────── */
+.wrap{max-width:900px;margin:0 auto;padding:20px 12px 60px}
+
+/* ── Card ───────────────────────────── */
+.card{background:var(--c2);border:1px solid var(--bd);border-radius:12px;
+  padding:18px;margin-bottom:14px;animation:fi .2s ease}
+@keyframes fi{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.ctit{font-size:.84rem;font-weight:700;color:#dde8f5;border-bottom:1px solid var(--bd);
+  padding-bottom:8px;margin-bottom:13px;display:flex;align-items:center;gap:7px}
+
+/* ── Upload zones ───────────────────── */
+.ugrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:520px){.ugrid{grid-template-columns:1fr}}
+.uz{border:2px dashed var(--bd);border-radius:var(--r);padding:22px 12px;
+  text-align:center;cursor:pointer;transition:all var(--T);position:relative;overflow:hidden}
+.uz:hover,.uz.drag{border-color:var(--gold);background:var(--gd)}
+.uz.ok{border-color:var(--grn);background:var(--grd)}
+.uz input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.uico{font-size:1.8rem;margin-bottom:5px}
+.ulbl{font-size:.61rem;color:var(--mt);margin-bottom:5px;font-weight:700;text-transform:uppercase;letter-spacing:.5px}
+.unm{color:#34d399;font-weight:600;font-size:.78rem;word-break:break-all}
+.uhnt{color:var(--sf);font-size:.71rem}
+
+/* ── Banners ────────────────────────── */
+.bn{padding:9px 12px;border-radius:7px;font-size:.74rem;margin-top:9px;
+  display:flex;align-items:flex-start;gap:7px;line-height:1.5}
+.bn.ok{background:var(--grd);border:1px solid var(--grn);color:#6ee7b7}
+.bn.err{background:var(--rdd);border:1px solid var(--red);color:#fca5a5}
+.bn.warn{background:var(--gd);border:1px solid var(--gold);color:#fde68a}
+.bn.info{background:var(--bld);border:1px solid var(--blu);color:#93c5fd}
+
+/* ── Grid helpers ───────────────────── */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+@media(max-width:450px){.g2{grid-template-columns:1fr}}
+.mi{background:var(--c3);border-radius:6px;padding:6px 10px;border:1px solid var(--bd)}
+.mi label{font-size:.58rem;color:var(--mt);font-weight:700;text-transform:uppercase;
+  letter-spacing:.4px;display:block;margin-bottom:2px}
+.mi span{font-size:.8rem;color:var(--tx);font-weight:500}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{background:var(--c3);border:1px solid var(--bd);border-radius:5px;
+  padding:3px 8px;font-size:.66rem}
+.chip strong{color:var(--gold)}
+
+/* ── Tables ─────────────────────────── */
+.tbl{width:100%;border-collapse:collapse;font-size:.73rem;margin-top:8px}
+.tbl th,.tbl td{border:1px solid var(--bd);padding:5px 8px;text-align:left}
+.tbl th{background:#1a3660;color:#93c5fd;font-size:.64rem;
+  text-transform:uppercase;font-weight:700}
+.tbl tr:nth-child(even) td{background:var(--c3)}
+
+/* ── Mode toggles ───────────────────── */
+.mgp{margin-bottom:14px}
+.ml{font-size:.74rem;font-weight:700;color:#dde8f5;margin-bottom:6px}
+.ml span{color:var(--gold)}
+.trow{display:flex;gap:6px;flex-wrap:wrap}
+.tb{padding:5px 12px;border-radius:6px;cursor:pointer;font-size:.7rem;font-weight:600;
+  transition:all var(--T);border:1px solid var(--bd);background:transparent;color:var(--sf)}
+.tb:hover{border-color:var(--gold);color:var(--gold)}
+.tb.on{border-color:var(--gold);background:var(--gd);color:var(--gold)}
+
+/* ── Buttons ────────────────────────── */
+.btn{padding:8px 16px;border-radius:7px;border:none;cursor:pointer;font-weight:700;
+  font-size:.76rem;transition:all var(--T);display:inline-flex;align-items:center;
+  gap:6px;white-space:nowrap}
+.bp{background:var(--gold);color:#060e1a}.bp:hover:not(:disabled){filter:brightness(1.1)}
+.bs{background:var(--grn);color:#fff}.bs:hover:not(:disabled){filter:brightness(1.1)}
+.bg{background:#1a3660;color:#93c5fd}.bg:hover:not(:disabled){background:#1e4070}
+.bpu{background:#7c3aed;color:#fff}.bpu:hover:not(:disabled){background:#6d28d9}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.brow{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;
+  margin-top:14px;align-items:center}
+
+/* ── Preview ────────────────────────── */
+.sechdr{background:linear-gradient(90deg,#1a3660,#0f2040);border-radius:7px;
+  padding:7px 12px;margin-bottom:9px;display:flex;justify-content:space-between;align-items:center}
+.sechdr .st{font-weight:700;color:#93c5fd;font-size:.81rem}
+.sechdr .sr{color:#34d399;font-size:.64rem}
+.qrow{display:flex;gap:8px;align-items:flex-start;background:var(--c3);
+  border:1px solid var(--bd);border-radius:7px;padding:9px 11px;margin-bottom:6px}
+.qlbl{min-width:52px;flex-shrink:0;background:rgba(245,158,11,.1);color:var(--gold);
+  font-weight:800;font-size:.61rem;border-radius:5px;padding:2px 5px;
+  text-align:center;margin-top:2px;line-height:1.3}
+.qtxt{font-size:.77rem;color:var(--tx);line-height:1.55;flex:1}
+.qtags{margin-top:4px;display:flex;flex-wrap:wrap;gap:3px}
+.tag{display:inline-block;padding:1px 6px;border-radius:99px;font-size:.6rem;font-weight:700}
+.trbt{background:#1a3660;color:#7dd3fc}
+.tmk{background:#0a3028;color:#6ee7b7}
+.tco{background:#2a1f4e;color:#c4b5fd}
+.ordiv{text-align:center;color:var(--gold);font-weight:800;font-size:.65rem;
+  letter-spacing:2px;margin:6px 0}
+.divider{border-top:1px solid var(--bd);margin:11px 0}
+.sublbl{font-size:.63rem;color:var(--mt);font-weight:700;margin-bottom:5px;
+  text-transform:uppercase;letter-spacing:.4px}
+
+/* ── Done box ───────────────────────── */
+.donebox{background:linear-gradient(135deg,#063824,#0c1e38);
+  border:1px solid var(--grn);border-radius:11px;padding:24px;
+  text-align:center;margin-top:14px}
+.donebox h3{font-size:.94rem;font-weight:800;color:#34d399;margin-bottom:6px}
+.donebox p{font-size:.73rem;color:var(--sf);margin-bottom:16px}
+
+/* ── Spinner ────────────────────────── */
+.sp{width:13px;height:13px;border:2px solid rgba(255,255,255,.15);
+  border-top-color:#fff;border-radius:50%;
+  animation:spin .7s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:var(--c3)}
+::-webkit-scrollbar-thumb{background:var(--bd2);border-radius:3px}
+</style>
+</head>
+<body>
+
+<header class="hdr">
+  <div class="hico">&#128221;</div>
+  <div>
+    <h1>IA Question Paper Generator</h1>
+    <p>Chennai Institute of Technology &nbsp;&middot;&nbsp; CO &amp; RBT Validated &nbsp;&middot;&nbsp; Rich Content (Images / Equations)</p>
+  </div>
+  <div class="hbdg">STANDALONE</div>
+</header>
+
+<div class="stepbar">
+  <div class="step on"  id="st1" onclick="gs(1)">1. Upload</div>
+  <div class="step"     id="st2" onclick="gs(2)">2. Validate</div>
+  <div class="step"     id="st3" onclick="gs(3)">3. Configure</div>
+  <div class="step"     id="st4" onclick="gs(4)">4. Generate</div>
+  <div class="step"     id="st5" onclick="gs(5)">5. Download</div>
+</div>
+
+<div class="wrap">
+
+<!-- ═══ STEP 1 : UPLOAD ═══ -->
+<div id="s1">
+  <div class="card">
+    <div class="ctit">&#128194; Upload Files</div>
+    <div class="ugrid">
+      <div>
+        <div class="ulbl">Question Bank (.docx)</div>
+        <div class="uz" id="qbz" ondragover="dov(event,this)" ondragleave="dlv(this)" ondrop="drp(event,'qb')">
+          <input type="file" accept=".docx" onchange="fc(event,'qb')"/>
+          <div class="uico" id="qbi">&#128196;</div>
+          <div class="uhnt" id="qbh">Drop QB .docx or click to browse</div>
+        </div>
+      </div>
+      <div>
+        <div class="ulbl">QP Template (.docx)</div>
+        <div class="uz" id="tpz" ondragover="dov(event,this)" ondragleave="dlv(this)" ondrop="drp(event,'tpl')">
+          <input type="file" accept=".docx" onchange="fc(event,'tpl')"/>
+          <div class="uico" id="tpi">&#128203;</div>
+          <div class="uhnt" id="tph">Drop Template .docx or click to browse</div>
+        </div>
+      </div>
+    </div>
+    <div id="uSt"></div>
+    <div class="brow" style="justify-content:flex-end;margin-top:12px">
+      <button class="btn bp" id="parseBtn" onclick="doparse()" disabled>
+        Parse &amp; Validate &#8594;
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ STEP 2 : VALIDATE ═══ -->
+<div id="s2" style="display:none">
+  <div class="card">
+    <div class="ctit">&#128202; Subject Details</div>
+    <div class="g2" id="metaD"></div>
+    <div class="chips" id="statD"></div>
+  </div>
+  <div class="card">
+    <div class="ctit">&#127919; Course Outcomes</div>
+    <table class="tbl">
+      <thead><tr><th>CO</th><th>Course Outcome Statement</th><th>RBT Level</th></tr></thead>
+      <tbody id="coBody"></tbody>
+    </table>
+  </div>
+  <div class="card" id="rbtCard" style="display:none">
+    <div class="ctit">&#9888;&#65039; RBT Validation Warnings</div>
+    <table class="tbl">
+      <thead><tr><th>Question (truncated)</th><th>Declared</th><th>Detected</th><th>Suggested</th></tr></thead>
+      <tbody id="rbtBody"></tbody>
+    </table>
+  </div>
+  <div class="card" id="obeCard" style="display:none">
+    <div class="ctit">&#9888;&#65039; OBE Language Warnings</div>
+    <div id="obeBody"></div>
+  </div>
+  <div class="card" id="suffCard" style="display:none">
+    <div class="ctit">&#128683; Sufficiency Issues</div>
+    <div id="suffBody"></div>
+  </div>
+  <div class="brow">
+    <button class="btn bg" onclick="gs(1)">&#8592; Back</button>
+    <button class="btn bp" onclick="gs(3)">Configure &#8594;</button>
+  </div>
+</div>
+
+<!-- ═══ STEP 3 : CONFIGURE ═══ -->
+<div id="s3" style="display:none">
+  <div class="card">
+    <div class="ctit">&#9881;&#65039; Question Format Configuration</div>
+
+    <div class="mgp">
+      <div class="ml">Q6 &mdash; <span>Part B (12 marks total &middot; 6A / OR / 6B)</span></div>
+      <div class="trow" id="g6">
+        <button class="tb" data-v="12mark" onclick="sm('g6',this)">Single 12M</button>
+        <button class="tb on" data-v="6+6" onclick="sm('g6',this)">Two 6M &nbsp;(i + ii)</button>
+        <button class="tb" data-v="8+4" onclick="sm('g6',this)">Split 8M + 4M</button>
+      </div>
+    </div>
+
+    <div class="mgp">
+      <div class="ml">Q7 &mdash; <span>Part B (12 marks total &middot; 7A / OR / 7B)</span></div>
+      <div class="trow" id="g7">
+        <button class="tb" data-v="12mark" onclick="sm('g7',this)">Single 12M</button>
+        <button class="tb on" data-v="6+6" onclick="sm('g7',this)">Two 6M &nbsp;(i + ii)</button>
+        <button class="tb" data-v="8+4" onclick="sm('g7',this)">Split 8M + 4M</button>
+      </div>
+    </div>
+
+    <div class="mgp">
+      <div class="ml">Q8 &mdash; <span>Part C (16 marks total &middot; 8A / OR / 8B)</span></div>
+      <div class="trow" id="g8">
+        <button class="tb" data-v="16mark" onclick="sm('g8',this)">Single 16M</button>
+        <button class="tb on" data-v="8+8" onclick="sm('g8',this)">Two 8M &nbsp;(i + ii)</button>
+      </div>
+    </div>
+
+    <div class="brow">
+      <button class="btn bg" onclick="gs(2)">&#8592; Back</button>
+      <button class="btn bp" onclick="gs(4);doGen()">Generate Question Paper &#8594;</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ STEP 4 : GENERATE ═══ -->
+<div id="s4" style="display:none">
+  <div class="card">
+    <div class="ctit">&#128203; Question Paper Preview</div>
+    <div id="prevArea"><div class="bn info">&#8987;&nbsp; Generating&hellip;</div></div>
+    <div class="brow" style="margin-top:14px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn bg" onclick="gs(3)">&#8592; Config</button>
+        <button class="btn bg" id="regenBtn" onclick="regen()">&#128256; Re-randomize</button>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn bpu" id="dlPrevBtn" onclick="dlNow()">&#11015; Download DOCX</button>
+        <button class="btn bp"  onclick="gs(5)">Finalize &#8594;</button>
+      </div>
+    </div>
+    <div id="genSt" style="margin-top:9px"></div>
+  </div>
+</div>
+
+<!-- ═══ STEP 5 : DOWNLOAD ═══ -->
+<div id="s5" style="display:none">
+  <div class="card">
+    <div class="ctit">&#128229; Download Question Paper</div>
+    <div class="donebox">
+      <h3>&#9989; Question Paper Ready!</h3>
+      <p>All questions selected with CO &amp; RBT filled. Logo, watermark and all formatting preserved from template.</p>
+      <button class="btn bs" id="dlFinalBtn" onclick="dlFinal()">
+        &#11015; Download Question Paper (.docx)
+      </button>
+      <div id="dlSt" style="margin-top:10px"></div>
+    </div>
+    <div class="brow" style="margin-top:16px">
+      <button class="btn bg" onclick="gs(4)">&#8592; Back</button>
+      <button class="btn bg" onclick="resetAll()">&#128260; New Session</button>
+    </div>
+  </div>
+</div>
+
+</div><!-- /wrap -->
+<script>
+// ════════════════════════════════════════════════════════════════════════
+// CONSTANTS
+// ════════════════════════════════════════════════════════════════════════
+const W_NS  = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+const PKG_R = 'http://schemas.openxmlformats.org/package/2006/relationships';
+const EXT_CT = {
+  png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',
+  gif:'image/gif',bmp:'image/bmp',tiff:'image/tiff',
+  emf:'image/x-emf',wmf:'image/x-wmf',svg:'image/svg+xml',
+};
+const OBE_AVOID = ['explain','describe','discuss','what','why','how'];
+const RBT_VERBS = {
+  L1:['define','list','recall','state','name','identify','recognize','write','give','find'],
+  L2:['explain','describe','discuss','summarize','interpret','classify','compare','illustrate','reason'],
+  L3:['apply','solve','use','demonstrate','calculate','compute','sketch','draw','determine','show','build','develop','check'],
+  L4:['analyze','differentiate','examine','distinguish','investigate','formulate','break','arrange'],
+  L5:['evaluate','judge','assess','justify','validate','verify','test','measure'],
+  L6:['design','create','construct','produce','plan','generate','propose','synthesize'],
+};
+
+// ════════════════════════════════════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════════════════════════════════════
+let qbFile=null, tplFile=null, tplBytes=null;
+let QB={meta:{},cos:[],partA:[],partB:[],partC:[],rels:{},media:{}};
+let modes={g6:'6+6',g7:'6+6',g8:'8+8'};
+let curSel=null;   // current question selection
+
+// ════════════════════════════════════════════════════════════════════════
+// STEP NAV
+// ════════════════════════════════════════════════════════════════════════
+function gs(n){
+  [1,2,3,4,5].forEach(i=>{
+    document.getElementById('s'+i).style.display=i===n?'':' none';
+    const s=document.getElementById('st'+i);
+    s.className='step'+(i===n?' on':i<n?' dn':'');
+  });
+}
+// fix the space in display none
+document.querySelectorAll('[id^=s]').forEach(el=>{
+  if(el.style.display===' none')el.style.display='none';
+});
+
+// ════════════════════════════════════════════════════════════════════════
+// HELPERS
+// ════════════════════════════════════════════════════════════════════════
+function dov(e,el){e.preventDefault();el.classList.add('drag')}
+function dlv(el){el.classList.remove('drag')}
+function drp(e,who){
+  e.preventDefault();
+  const f=e.dataTransfer.files[0];
+  if(f&&f.name.toLowerCase().endsWith('.docx'))hf(f,who);
+  document.getElementById(who==='qb'?'qbz':'tpz').classList.remove('drag');
+}
+function fc(e,who){if(e.target.files[0])hf(e.target.files[0],who)}
+function hf(f,who){
+  if(who==='qb'){qbFile=f;fillZ('qbz','qbi','qbh',f.name);}
+  else{tplFile=f;fillZ('tpz','tpi','tph',f.name);}
+  document.getElementById('parseBtn').disabled=!(qbFile&&tplFile);
+}
+function fillZ(z,i,h,nm){
+  document.getElementById(z).classList.add('ok');
+  document.getElementById(i).textContent='\u2705';
+  document.getElementById(h).innerHTML='<div class="unm">'+nm+'</div><small style="color:var(--mt)">Click to replace</small>';
+}
+function bn(id,type,html){
+  const ic={info:'\u2139\ufe0f',ok:'\u2705',err:'\u26a0\ufe0f',warn:'\u26a0\ufe0f'};
+  document.getElementById(id).innerHTML='<div class="bn '+type+'"><span>'+ic[type]+'</span><span>'+html+'</span></div>';
+}
+function xe(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+
+// ════════════════════════════════════════════════════════════════════════
+// XML HELPERS  (namespace-safe)
+// ════════════════════════════════════════════════════════════════════════
+function nTx(node){
+  const p=[];
+  function w(n){
+    if(n.nodeType===1&&n.localName==='t'&&n.namespaceURI===W_NS)p.push(n.textContent||'');
+    for(const c of n.childNodes)w(c);
+  }
+  w(node);return p.join('').trim();
+}
+function rTcs(tr){return Array.from(tr.childNodes).filter(n=>n.nodeType===1&&n.localName==='tc'&&n.namespaceURI===W_NS)}
+function dRows(tbl){return Array.from(tbl.childNodes).filter(n=>n.nodeType===1&&n.localName==='tr'&&n.namespaceURI===W_NS)}
+function aTbls(root){
+  const r=[];
+  const wk=document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT,{
+    acceptNode:n=>n.localName==='tbl'&&n.namespaceURI===W_NS?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_SKIP
+  });
+  let n=wk.nextNode();while(n){r.push(n);n=wk.nextNode();}return r;
+}
+function tblHas(tbl,re){return dRows(tbl).some(tr=>rTcs(tr).some(tc=>re.test(nTx(tc))))}
+
+// ════════════════════════════════════════════════════════════════════════
+// PARSE QB
+// ════════════════════════════════════════════════════════════════════════
+async function doparse(){
+  const btn=document.getElementById('parseBtn');
+  btn.disabled=true;btn.innerHTML='<span class="sp"></span> Parsing\u2026';
+  bn('uSt','info','Reading and parsing files\u2026');
+  try{
+    tplBytes=await tplFile.arrayBuffer();
+    const buf=await qbFile.arrayBuffer();
+    const zip=await JSZip.loadAsync(buf);
+
+    // Rels
+    let rels={};
+    try{
+      const rx=await zip.file('word/_rels/document.xml.rels').async('string');
+      new DOMParser().parseFromString(rx,'application/xml')
+        .querySelectorAll('Relationship').forEach(r=>{
+          rels[r.getAttribute('Id')]={type:r.getAttribute('Type'),target:r.getAttribute('Target')};
+        });
+    }catch(_){}
+
+    // All media
+    let media={};
+    for(const[nm,zf]of Object.entries(zip.files)){
+      if(nm.toLowerCase().startsWith('word/media/'))
+        media[nm]=await zf.async('uint8array');
+    }
+
+    // Parse document XML
+    const docXml=await zip.file('word/document.xml').async('string');
+    const dom=new DOMParser().parseFromString(docXml,'application/xml');
+    if(dom.getElementsByTagName('parsererror').length)throw new Error('XML parse error in QB');
+
+    const tables=aTbls(dom.documentElement);
+
+    // ── Metadata ──────────────────────────────────────────────────────
+    const metaTbl=tables.find(t=>tblHas(t,/COURSE\s*CODE/i)||tblHas(t,/COURSE\s*NAME/i));
+    const meta={};
+    if(metaTbl){
+      dRows(metaTbl).forEach(tr=>{
+        const tcs=rTcs(tr);if(tcs.length<2)return;
+        const k=nTx(tcs[0]),v=nTx(tcs[1]);
+        if(/COURSE\s*CODE/i.test(k))         meta.course_code=v;
+        else if(/COURSE\s*NAME/i.test(k))    meta.course_name=v;
+        else if(/NAME OF THE PROGRAMME/i.test(k))meta.branch=v;
+        else if(/YEAR\s*\/\s*SEMESTER/i.test(k))meta.year_sem=v;
+        else if(/REGULATION/i.test(k))         meta.regulation=v;
+      });
+    }
+
+    // ── Course Outcomes ────────────────────────────────────────────────
+    const coTbl=tables.find(t=>tblHas(t,/CO\.?NO/i));
+    const cos=[];
+    if(coTbl){
+      dRows(coTbl).slice(1).forEach(tr=>{
+        const tcs=rTcs(tr);if(tcs.length<2)return;
+        const no=nTx(tcs[0]).replace(/[.\s]/g,'').replace(/^CO/i,'');
+        const desc=nTx(tcs[1]);
+        const rbt=tcs[2]?nTx(tcs[2]):'';
+        if(no&&desc)cos.push({no,desc,rbt});
+      });
+    }
+
+    // ── Questions ──────────────────────────────────────────────────────
+    // Find main questions table — has PART-A heading (check ALL rows, not just first 5)
+    const qTbl=tables.find(t=>{
+      const txt=dRows(t).flatMap(tr=>rTcs(tr)).map(tc=>nTx(tc)).join(' ');
+      return /PART[-\s]*A/i.test(txt)&&/2.*Mark/i.test(txt);
+    });
+
+    const partA=[],partB=[],partC=[];
+    let section=null;
+    let uid=0;
+
+    if(qTbl){
+      dRows(qTbl).forEach(tr=>{
+        const tcs=rTcs(tr);if(!tcs.length)return;
+        const c0=nTx(tcs[0]),c1=tcs[1]?nTx(tcs[1]):'';
+        // Detect section headers (span full row = single real tc)
+        if(/PART[-\s]*A/i.test(c0)&&/2.*Mark/i.test(c0)){section='A';return;}
+        if(/PART[-\s]*B/i.test(c0)&&/\d+.*Mark/i.test(c0)){section='B';return;}
+        if(/PART[-\s]*C/i.test(c0)){section='C';return;}
+        if(/S\.?NO|QUESTIONS/i.test(c0))return;
+        if(!c1||c1.length<3)return;
+        if(!/^\d+/.test(c0))return;
+        const id='Q'+(++uid);
+        // Serialize FULL cell XML — preserves images, equations, formatting
+        const tcXml=new XMLSerializer().serializeToString(tcs[1]);
+        if(section==='A'){
+          const co=tcs[2]?nTx(tcs[2]):'CO1';
+          const rbt=tcs[3]?nTx(tcs[3]):'L1';
+          partA.push({id,sno:c0,q:c1,tcXml,co:co||'CO1',rbt,marks:2});
+        }else if(section==='B'){
+          const co=tcs[2]?nTx(tcs[2]):'CO1';
+          const rbt=tcs[3]?nTx(tcs[3]):'L3';
+          const m=parseInt(tcs[4]?nTx(tcs[4]):'12')||12;
+          partB.push({id,sno:c0,q:c1,tcXml,co:co||'CO1',rbt,marks:m});
+        }else if(section==='C'){
+          const co=tcs[2]?nTx(tcs[2]):'CO1';
+          const rbt=tcs[3]?nTx(tcs[3]):'L3';
+          const m=parseInt(tcs[4]?nTx(tcs[4]):'16')||16;
+          partC.push({id,sno:c0,q:c1,tcXml,co:co||'CO1',rbt,marks:m});
+        }
+      });
+    }
+
+    // Also collect stray tables (Part C questions in separate small tables)
+    tables.forEach(t=>{
+      if(t===qTbl||t===metaTbl||t===coTbl)return;
+      dRows(t).forEach(tr=>{
+        const tcs=rTcs(tr);if(tcs.length<4)return;
+        const c0=nTx(tcs[0]),c1=tcs[1]?nTx(tcs[1]):'';
+        if(!/^\d+$/.test(c0)||!c1||c1.length<3)return;
+        const m=parseInt(tcs[4]?nTx(tcs[4]):'0')||0;
+        if([8,16].includes(m)&&!partC.some(x=>x.q===c1)){
+          const id='Q'+(++uid);
+          partC.push({id,sno:c0,q:c1,
+            tcXml:new XMLSerializer().serializeToString(tcs[1]),
+            co:tcs[2]?nTx(tcs[2]):'CO1',rbt:tcs[3]?nTx(tcs[3]):'L3',marks:m});
+        }
+      });
+    });
+
+    QB={meta,cos,partA,partB,partC,rels,media};
+    renderValidate(meta,cos,partA,partB,partC);
+    bn('uSt','ok','\u2705 Parsed: '+partA.length+' Part-A &nbsp;|&nbsp; '+partB.length+' Part-B &nbsp;|&nbsp; '+partC.length+' Part-C questions. '+Object.keys(media).length+' images found.');
+    gs(2);
+  }catch(e){
+    bn('uSt','err','Parse error: '+e.message);console.error(e);
+  }
+  btn.disabled=false;btn.innerHTML='Parse &amp; Validate &#8594;';
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// VALIDATE RENDER
+// ════════════════════════════════════════════════════════════════════════
+function detectRbt(qtxt){
+  const t=qtxt.toLowerCase();
+  for(const[lvl,verbs]of Object.entries(RBT_VERBS))
+    if(verbs.some(v=>new RegExp('\\b'+v+'\\b').test(t)))return lvl;
+  return null;
+}
+
+function renderValidate(meta,cos,pa,pb,pc){
+  // Meta
+  document.getElementById('metaD').innerHTML=[
+    ['Subject Code',meta.course_code],['Subject Name',meta.course_name],
+    ['Branch',meta.branch],['Year / Semester',meta.year_sem],['Regulation',meta.regulation],
+  ].map(([l,v])=>'<div class="mi"><label>'+l+'</label><span>'+(v||'\u2014')+'</span></div>').join('');
+
+  // Stats
+  const bd={};pb.forEach(q=>{bd[q.marks]=(bd[q.marks]||0)+1;});
+  document.getElementById('statD').innerHTML=[
+    ['Part-A',pa.length+' q','2M each'],
+    ['Part-B',pb.length+' q','multi-mark'],
+    ...Object.entries(bd).sort(([a],[b])=>+a-+b).map(([m,n])=>['B-'+m+'M',n+' q',m+'M']),
+    ['Part-C',pc.length+' q',''],
+    ['C-16M',pc.filter(q=>q.marks===16).length+' q','16M'],
+    ['C-8M', pc.filter(q=>q.marks===8).length+' q','8M'],
+  ].map(([l,v,s])=>'<div class="chip"><strong>'+l+'</strong>&nbsp;'+v+'<span style="color:var(--mt)"> '+s+'</span></div>').join('');
+
+  // CO table
+  document.getElementById('coBody').innerHTML=cos.map(c=>
+    '<tr><td><strong>CO'+c.no+'</strong></td><td>'+xe(c.desc)+'</td><td><span class="tag trbt">'+(c.rbt||'\u2014')+'</span></td></tr>'
+  ).join('');
+
+  // RBT validation
+  const rbtW=[];
+  [...pa,...pb,...pc].forEach(q=>{
+    const det=detectRbt(q.q);
+    if(det&&det!==q.rbt)rbtW.push({q:q.q.slice(0,65),decl:q.rbt,det});
+  });
+  if(rbtW.length){
+    document.getElementById('rbtCard').style.display='';
+    document.getElementById('rbtBody').innerHTML=rbtW.slice(0,12).map(w=>
+      '<tr><td>'+xe(w.q)+'</td><td><span class="tag trbt">'
+      +w.decl+'</span></td><td><span class="tag tmk">'+w.det
+      +'</span></td><td><span class="tag tmk">'
+      +w.det+'</span></td></tr>'
+    ).join('');
+  }
+
+  // OBE CO warnings
+  const obeW=[];
+  cos.forEach(c=>{
+    const bad=OBE_AVOID.filter(v=>new RegExp('\\b'+v+'\\b','i').test(c.desc));
+    if(bad.length)obeW.push({no:c.no,desc:c.desc,bad});
+  });
+  if(obeW.length){
+    document.getElementById('obeCard').style.display='';
+    document.getElementById('obeBody').innerHTML=obeW.map(w=>
+      '<div class="bn warn">\u26a0\ufe0f <strong>CO'+w.no+':</strong> avoid verb(s) &ldquo;'+w.bad.join('&rdquo;, &ldquo;')+'&rdquo; &mdash; '+xe(w.desc.slice(0,80))+'</div>'
+    ).join('');
+  }
+
+  // Sufficiency
+  const issues=[];
+  if(pa.length<5)issues.push('Part A: need \u22655 questions (have '+pa.length+')');
+  const b12=pb.filter(q=>q.marks===12).length;
+  if(b12<2)issues.push('Part B 12M: need \u22652 (have '+b12+')');
+  const c16=pc.filter(q=>q.marks===16).length;
+  const c8=pc.filter(q=>q.marks===8).length;
+  if(c16+c8<2)issues.push('Part C: need more questions (have '+c16+'\u00d716M, '+c8+'\u00d78M)');
+  if(issues.length){
+    document.getElementById('suffCard').style.display='';
+    document.getElementById('suffBody').innerHTML=issues.map(i=>'<div class="bn err">\uD83D\uDEAB '+i+'</div>').join('');
+  }
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// MODE TOGGLES
+// ════════════════════════════════════════════════════════════════════════
+function sm(gid,btn){
+  document.querySelectorAll('#'+gid+' .tb').forEach(b=>b.classList.remove('on'));
+  btn.classList.add('on');modes[gid]=btn.dataset.v;
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// RANDOM SELECTION
+// ════════════════════════════════════════════════════════════════════════
+function pick(pool,n){
+  const shuf=[...pool].sort(()=>Math.random()-.5);
+  return shuf.slice(0,n);
+}
+function pick1(pool){return pick(pool,1)[0]||null;}
+
+function buildSel(){
+  const pa=QB.partA,pb=QB.partB,pc=QB.partC;
+  const b12=pb.filter(q=>q.marks===12);
+  const b8 =pb.filter(q=>q.marks===8);
+  const b6 =pb.filter(q=>q.marks===6);
+  const b4 =pb.filter(q=>q.marks===4);
+  // Fallback: if specific pool empty, use next available
+  const b6fb=[...b6,...b12];
+  const b8fb=[...b8,...b12];
+  const b4fb=[...b4,...b6,...b8];
+  const c16=pc.filter(q=>q.marks===16);
+  const c8 =pc.filter(q=>q.marks===8);
+  const c16fb=[...c16,...pc];
+  const c8fb=[...c8,...c16];
+
+  const used=new Set();
+  function p1(pool){
+    const avail=pool.filter(q=>!used.has(q.id));
+    if(!avail.length)return null;
+    const q=avail[Math.floor(Math.random()*avail.length)];
+    used.add(q.id);return q;
+  }
+  function pN(pool,n){const r=[];for(let i=0;i<n;i++){const q=p1(pool);if(q)r.push(q);}return r;}
+
+  const m6=modes.g6,m7=modes.g7,m8=modes.g8;
+  const s={mode_q6:m6,mode_q7:m7,mode_q8:m8,partA:pN(pa,5)};
+
+  if(m6==='12mark'){s.b6a=p1(b12);s.b6b=p1(b12);}
+  else if(m6==='6+6') {s.b6ai=p1(b6fb);s.b6aii=p1(b6fb);s.b6bi=p1(b6fb);s.b6bii=p1(b6fb);}
+  else                 {s.b6ai=p1(b8fb);s.b6aii=p1(b4fb);s.b6bi=p1(b8fb);s.b6bii=p1(b4fb);}
+
+  if(m7==='12mark'){s.b7a=p1(b12);s.b7b=p1(b12);}
+  else if(m7==='6+6') {s.b7ai=p1(b6fb);s.b7aii=p1(b6fb);s.b7bi=p1(b6fb);s.b7bii=p1(b6fb);}
+  else                 {s.b7ai=p1(b8fb);s.b7aii=p1(b4fb);s.b7bi=p1(b8fb);s.b7bii=p1(b4fb);}
+
+  if(m8==='16mark'){s.c8a=p1(c16fb);s.c8b=p1(c16fb);}
+  else              {s.c8ai=p1(c8fb);s.c8aii=p1(c8fb);s.c8bi=p1(c8fb);s.c8bii=p1(c8fb);}
+
+  return s;
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// GENERATE + PREVIEW
+// ════════════════════════════════════════════════════════════════════════
+function doGen(){curSel=buildSel();renderPrev(curSel);}
+function regen(){curSel=buildSel();renderPrev(curSel);bn('genSt','info','\u2728 New random selection generated!');}
+
+function sH(t,s){return'<div class="sechdr"><span class="st">'+t+'</span><span class="sr">'+s+'</span></div>'}
+function subM(mode,sub){
+  if(mode==='12mark')return 12;if(mode==='6+6')return 6;
+  if(mode==='8+4')return sub===1?8:4;if(mode==='16mark')return 16;return 8;
+}
+function mLbl(m){
+  return{'12mark':'Single 12M','6+6':'6M + 6M','8+4':'8M + 4M','16mark':'Single 16M','8+8':'8M + 8M'}[m]||m;
+}
+function qRow(lbl,q,mk,or=false){
+  const orH=or?'<div class="ordiv">\u2014 OR \u2014</div>':'';
+  if(!q)return orH+'<div class="qrow"><div class="qlbl">'+lbl+'</div><div class="qtxt" style="color:var(--mt);font-style:italic">No question available in pool</div></div>';
+  return orH+'<div class="qrow"><div class="qlbl">'+lbl+'</div><div class="qtxt">'+xe(q.q)
+    +'<div class="qtags"><span class="tag trbt">RBT:'+q.rbt+'</span><span class="tag tmk">'+mk+'M</span><span class="tag tco">'+q.co+'</span></div></div></div>';
+}
+
+function renderPrev(sel){
+  const m6=sel.mode_q6,m7=sel.mode_q7,m8=sel.mode_q8;
+  let h='';
+  h+=sH('PART \u2013 A &nbsp; (5 \u00d7 2 = 10 Marks)','Answer ALL 5 questions');
+  h+=(sel.partA||[]).map((q,i)=>qRow('Q'+(i+1),q,2)).join('');
+  h+='<div class="divider"></div>';
+  h+=sH('PART \u2013 B &nbsp; (2 \u00d7 12 = 24 Marks)','Answer any TWO questions');
+  h+='<div class="sublbl">Q6 \u2014 '+mLbl(m6)+'</div>';
+  h+=m6==='12mark'
+    ?qRow('6A',sel.b6a,12)+qRow('6B',sel.b6b,12,true)
+    :qRow('6A i)',sel.b6ai,subM(m6,1))+qRow('6A ii)',sel.b6aii,subM(m6,2))+qRow('6B i)',sel.b6bi,subM(m6,1),true)+qRow('6B ii)',sel.b6bii,subM(m6,2));
+  h+='<div class="divider"></div>';
+  h+='<div class="sublbl">Q7 \u2014 '+mLbl(m7)+'</div>';
+  h+=m7==='12mark'
+    ?qRow('7A',sel.b7a,12)+qRow('7B',sel.b7b,12,true)
+    :qRow('7A i)',sel.b7ai,subM(m7,1))+qRow('7A ii)',sel.b7aii,subM(m7,2))+qRow('7B i)',sel.b7bi,subM(m7,1),true)+qRow('7B ii)',sel.b7bii,subM(m7,2));
+  h+='<div class="divider"></div>';
+  h+=sH('PART \u2013 C &nbsp; (1 \u00d7 16 = 16 Marks)','Answer the question');
+  h+='<div class="sublbl">Q8 \u2014 '+mLbl(m8)+'</div>';
+  h+=m8==='16mark'
+    ?qRow('8A',sel.c8a,16)+qRow('8B',sel.c8b,16,true)
+    :qRow('8A i)',sel.c8ai,8)+qRow('8A ii)',sel.c8aii,8)+qRow('8B i)',sel.c8bi,8,true)+qRow('8B ii)',sel.c8bii,8);
+  document.getElementById('prevArea').innerHTML=h;
+  document.getElementById('genSt').innerHTML='';
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// DOCX GENERATOR  (zip-level, full image/equation support)
+// ════════════════════════════════════════════════════════════════════════
+async function generateDocx(sel){
+  const zip=await JSZip.loadAsync(tplBytes);
+  const docXmlStr =await zip.file('word/document.xml').async('string');
+  const relsXmlStr=await(zip.file('word/_rels/document.xml.rels')?.async('string')||Promise.resolve('<Relationships xmlns="'+PKG_R+'"/>'));
+  const ctXmlStr  =await(zip.file('[Content_Types].xml')?.async('string')||Promise.resolve(''));
+
+  const parser=new DOMParser();
+  const docDom =parser.parseFromString(docXmlStr,'application/xml');
+  const relsDom=parser.parseFromString(relsXmlStr,'application/xml');
+
+  // Next free rId
+  let nextRid=10;
+  relsDom.querySelectorAll('Relationship').forEach(r=>{
+    const m=r.getAttribute('Id').match(/\d+$/);if(m)nextRid=Math.max(nextRid,+m[0]+1);
+  });
+
+  // Media copy cache: srcPath → newRid
+  const copied={};
+  async function cpMedia(oldRid){
+    const rel=QB.rels[oldRid];
+    if(!rel||!rel.type.includes('image'))return oldRid;
+    const sp='word/'+rel.target;
+    if(!(sp in QB.media))return oldRid;
+    if(copied[sp])return copied[sp];
+    const ext=rel.target.split('.').pop().toLowerCase();
+    const nr='rId'+nextRid++;
+    const nt='media/qb_'+nr+'.'+ext;
+    zip.file('word/'+nt,QB.media[sp]);
+    const re=relsDom.createElementNS(PKG_R,'Relationship');
+    re.setAttribute('Id',nr);re.setAttribute('Type',rel.type);re.setAttribute('Target',nt);
+    relsDom.documentElement.appendChild(re);
+    copied[sp]=nr;return nr;
+  }
+  async function remapXml(xml){
+    let out=xml;
+    for(const m of[...xml.matchAll(/r:embed="([^"]+)"/g)]){
+      const nr=await cpMedia(m[1]);if(nr!==m[1])out=out.replaceAll('r:embed="'+m[1]+'"','r:embed="'+nr+'"');
+    }
+    for(const m of[...xml.matchAll(/r:link="([^"]+)"/g)]){
+      const nr=await cpMedia(m[1]);if(nr!==m[1])out=out.replaceAll('r:link="'+m[1]+'"','r:link="'+nr+'"');
+    }
+    return out;
+  }
+
+  // DOM helpers for template manipulation
+  function dRT(tr){return Array.from(tr.childNodes).filter(n=>n.nodeType===1&&n.localName==='tc'&&n.namespaceURI===W_NS)}
+  function dDR(tbl){return Array.from(tbl.childNodes).filter(n=>n.nodeType===1&&n.localName==='tr'&&n.namespaceURI===W_NS)}
+  function dAT(root){
+    const r=[];
+    const wk=document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT,{
+      acceptNode:n=>n.localName==='tbl'&&n.namespaceURI===W_NS?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_SKIP
+    });
+    let n=wk.nextNode();while(n){r.push(n);n=wk.nextNode();}return r;
+  }
+  function dNT(node){
+    const p=[];
+    function w(n){if(n.nodeType===1&&n.localName==='t'&&n.namespaceURI===W_NS)p.push(n.textContent||'');for(const c of n.childNodes)w(c);}
+    w(node);return p.join('').trim();
+  }
+
+  // Set plain text in a cell (for RBT, CO, marks columns)
+  function setPlain(tc,text){
+    if(!tc)return;
+    const p=tc.getElementsByTagNameNS(W_NS,'p')[0]||tc.appendChild(docDom.createElementNS(W_NS,'w:p'));
+    Array.from(p.getElementsByTagNameNS(W_NS,'r')).forEach(r=>r.parentNode.removeChild(r));
+    if(!text)return;
+    const r=docDom.createElementNS(W_NS,'w:r');
+    const rP=docDom.createElementNS(W_NS,'w:rPr');
+    const fn=docDom.createElementNS(W_NS,'w:rFonts');
+    fn.setAttributeNS(W_NS,'w:ascii','Times New Roman');
+    fn.setAttributeNS(W_NS,'w:hAnsi','Times New Roman');
+    fn.setAttributeNS(W_NS,'w:cs','Times New Roman');
+    const sz=docDom.createElementNS(W_NS,'w:sz');sz.setAttributeNS(W_NS,'w:val','20');
+    const szc=docDom.createElementNS(W_NS,'w:szCs');szc.setAttributeNS(W_NS,'w:val','20');
+    rP.append(fn,sz,szc);r.appendChild(rP);
+    const t=docDom.createElementNS(W_NS,'w:t');
+    t.textContent=text;t.setAttribute('xml:space','preserve');
+    r.appendChild(t);p.appendChild(r);
+  }
+
+  // Patch S.No label (bold)
+  function patchLbl(tc,lbl){
+    if(!tc||!lbl)return;
+    const p=tc.getElementsByTagNameNS(W_NS,'p')[0];if(!p)return;
+    Array.from(p.getElementsByTagNameNS(W_NS,'r')).forEach(r=>r.parentNode.removeChild(r));
+    const r=docDom.createElementNS(W_NS,'w:r');
+    const rP=docDom.createElementNS(W_NS,'w:rPr');
+    const fn=docDom.createElementNS(W_NS,'w:rFonts');
+    fn.setAttributeNS(W_NS,'w:ascii','Times New Roman');fn.setAttributeNS(W_NS,'w:hAnsi','Times New Roman');fn.setAttributeNS(W_NS,'w:cs','Times New Roman');
+    const b=docDom.createElementNS(W_NS,'w:b');const bC=docDom.createElementNS(W_NS,'w:bCs');
+    const sz=docDom.createElementNS(W_NS,'w:sz');sz.setAttributeNS(W_NS,'w:val','20');
+    const szc=docDom.createElementNS(W_NS,'w:szCs');szc.setAttributeNS(W_NS,'w:val','20');
+    rP.append(fn,b,bC,sz,szc);r.appendChild(rP);
+    const t=docDom.createElementNS(W_NS,'w:t');t.textContent=lbl;
+    r.appendChild(t);p.appendChild(r);
+  }
+
+  // Clear row content (for single-question mode — remove ii) row)
+  function clearRow(tbl,idx){
+    const rows=dDR(tbl);if(idx>=rows.length)return;
+    dRT(rows[idx]).forEach(tc=>{
+      Array.from(tc.childNodes).filter(n=>n.localName==='p').forEach(p=>{
+        Array.from(p.getElementsByTagNameNS(W_NS,'r')).forEach(r=>r.parentNode.removeChild(r));
+      });
+    });
+  }
+
+  // Inject question: replace dst cell paragraphs with src tc paragraphs
+  async function inject(dstTc,q){
+    if(!q||!dstTc)return;
+    const rm=await remapXml(q.tcXml);
+    let src;
+    try{src=parser.parseFromString(rm,'application/xml').documentElement;}
+    catch(e){setPlain(dstTc,q.q);return;}
+    // Remove existing paragraphs
+    Array.from(dstTc.childNodes).filter(n=>n.localName==='p').forEach(n=>dstTc.removeChild(n));
+    // Copy all source paragraphs (includes images, equations, runs)
+    Array.from(src.getElementsByTagNameNS(W_NS,'p')).forEach(p=>
+      dstTc.appendChild(docDom.importNode(p,true))
+    );
+  }
+
+  // Append question paragraphs AFTER existing content (e.g. after "i). " prefix)
+  async function appendQ(dstTc,q){
+    if(!q||!dstTc)return;
+    const rm=await remapXml(q.tcXml);
+    let src;
+    try{src=parser.parseFromString(rm,'application/xml').documentElement;}
+    catch(e){return;}
+    Array.from(src.getElementsByTagNameNS(W_NS,'p')).forEach(p=>
+      dstTc.appendChild(docDom.importNode(p,true))
+    );
+  }
+
+  // Fill one row: label patch + question inject + RBT + CO + marks
+  async function fillRow(tbl,idx,q,ms,single,lbl){
+    if(!q)return;
+    const rows=dDR(tbl);if(idx>=rows.length)return;
+    const tcs=dRT(rows[idx]);if(tcs.length<3)return;
+    if(lbl)patchLbl(tcs[0],lbl);
+    if(single)await inject(tcs[1],q);else await appendQ(tcs[1],q);
+    setPlain(tcs[2],q.rbt||'L1');              // col 2 = RBT
+    if(tcs[3])setPlain(tcs[3],q.co||'CO1');    // col 3 = CO
+    if(tcs[4])setPlain(tcs[4],String(ms));       // col 4 = Mark
+  }
+
+  // Find template tables by content
+  const tT=dAT(docDom.documentElement);
+  // Header table: has "Subject Code"
+  const hTbl=tT.find(t=>dDR(t).some(tr=>dRT(tr).some(tc=>dNT(tc)==='Subject Code')));
+  // Part A table: rows with S.No 1-5 and 5 columns
+  const pATbl=tT.find(t=>dDR(t).some(tr=>{const tcs=dRT(tr);return tcs.length===5&&/^[12345]$/.test(dNT(tcs[0]));}));
+  // Part B table: has 6A or 6B labels
+  const pBTbl=tT.find(t=>dDR(t).some(tr=>dRT(tr).some(tc=>/^6[AB]$/.test(dNT(tc)))));
+  // Part C table: has 8A or 8B labels
+  const pCTbl=tT.find(t=>dDR(t).some(tr=>dRT(tr).some(tc=>/^8[AB]$/.test(dNT(tc)))));
+  // CO table: has CO.NO header
+  const coTbl=tT.find(t=>dDR(t).some(tr=>dRT(tr).some(tc=>/CO\.?NO/i.test(dNT(tc)))));
+
+  // ── Table 0: Subject info ──────────────────────────────────────────
+  if(hTbl){
+    dDR(hTbl).forEach(tr=>{
+      const tcs=dRT(tr);if(tcs.length<2)return;
+      const k=dNT(tcs[0]),m=QB.meta;
+      if(k==='Subject Code') setPlain(tcs[1],m.course_code||'---');
+      if(k==='Subject Name') setPlain(tcs[1],m.course_name||'---');
+      if(k==='Branch')       setPlain(tcs[1],m.branch||'---');
+      if(k==='Year/Semester')setPlain(tcs[1],m.year_sem||'---');
+    });
+  }
+
+  // ── CO table ───────────────────────────────────────────────────────
+  if(coTbl&&QB.cos.length){
+    dDR(coTbl).slice(1).forEach((tr,i)=>{
+      if(i>=QB.cos.length)return;
+      const tcs=dRT(tr);if(tcs.length<2)return;
+      setPlain(tcs[1],QB.cos[i].desc);
+      if(tcs[2])setPlain(tcs[2],QB.cos[i].rbt);
+    });
+  }
+
+  // ── Part A: rows 1-5 ──────────────────────────────────────────────
+  // Template: col0=S.No, col1=Question(empty), col2=RBT(empty), col3=CO, col4=Mark
+  if(pATbl){
+    const rows=dDR(pATbl);
+    for(let i=0;i<(sel.partA||[]).length&&i<5;i++){
+      const tcs=dRT(rows[i+1]);if(!tcs[1])continue;
+      await inject(tcs[1],sel.partA[i]);
+      setPlain(tcs[2],sel.partA[i].rbt||'L1');
+      if(tcs[3])setPlain(tcs[3],sel.partA[i].co||'CO1');
+    }
+  }
+
+  // ── Part B ────────────────────────────────────────────────────────
+  // Template rows:
+  //   0=header, 1=6A-i, 2=6A-ii, 3=OR, 4=6B-i, 5=6B-ii
+  //   6=blank,  7=7A-i, 8=7A-ii, 9=OR, 10=7B-i, 11=7B-ii
+  if(pBTbl){
+    const m6=sel.mode_q6,m7=sel.mode_q7;
+    const mk6i =m6==='6+6'?'6':m6==='8+4'?'8':'12';
+    const mk6ii=m6==='6+6'?'6':m6==='8+4'?'4':'';
+    if(m6==='12mark'){
+      await fillRow(pBTbl,1,sel.b6a,12,true,'6A');  clearRow(pBTbl,2);
+      await fillRow(pBTbl,4,sel.b6b,12,true,'6B');  clearRow(pBTbl,5);
+    }else{
+      await fillRow(pBTbl,1,sel.b6ai, mk6i, false,'6A');
+      await fillRow(pBTbl,2,sel.b6aii,mk6ii,false,'');
+      await fillRow(pBTbl,4,sel.b6bi, mk6i, false,'6B');
+      await fillRow(pBTbl,5,sel.b6bii,mk6ii,false,'');
+    }
+    const mk7i =m7==='6+6'?'6':m7==='8+4'?'8':'12';
+    const mk7ii=m7==='6+6'?'6':m7==='8+4'?'4':'';
+    if(m7==='12mark'){
+      await fillRow(pBTbl,7, sel.b7a,12,true,'7A');  clearRow(pBTbl,8);
+      await fillRow(pBTbl,10,sel.b7b,12,true,'7B');  clearRow(pBTbl,11);
+    }else{
+      await fillRow(pBTbl,7, sel.b7ai, mk7i, false,'7A');
+      await fillRow(pBTbl,8, sel.b7aii,mk7ii,false,'');
+      await fillRow(pBTbl,10,sel.b7bi, mk7i, false,'7B');
+      await fillRow(pBTbl,11,sel.b7bii,mk7ii,false,'');
+    }
+  }
+
+  // ── Part C ────────────────────────────────────────────────────────
+  // Template rows: 0=header, 1=8A-i, 2=8A-ii, 3=OR, 4=8B-i, 5=8B-ii
+  if(pCTbl){
+    const m8=sel.mode_q8;
+    if(m8==='16mark'){
+      await fillRow(pCTbl,1,sel.c8a,16,true,'8A');  clearRow(pCTbl,2);
+      await fillRow(pCTbl,4,sel.c8b,16,true,'8B');  clearRow(pCTbl,5);
+    }else{
+      await fillRow(pCTbl,1,sel.c8ai, 8,false,'8A');
+      await fillRow(pCTbl,2,sel.c8aii,8,false,'');
+      await fillRow(pCTbl,4,sel.c8bi, 8,false,'8B');
+      await fillRow(pCTbl,5,sel.c8bii,8,false,'');
+    }
+  }
+
+  // ── Serialize + update zip ─────────────────────────────────────────
+  zip.file('word/document.xml',new XMLSerializer().serializeToString(docDom));
+  zip.file('word/_rels/document.xml.rels',new XMLSerializer().serializeToString(relsDom));
+
+  // Update [Content_Types].xml for any new image extensions
+  if(Object.keys(copied).length&&ctXmlStr){
+    const ctDom=parser.parseFromString(ctXmlStr,'application/xml');
+    const exts=new Set(Array.from(ctDom.querySelectorAll('Default')).map(e=>e.getAttribute('Extension')));
+    Object.keys(copied).forEach(p=>{
+      const ext=p.split('.').pop().toLowerCase();
+      if(!exts.has(ext)&&EXT_CT[ext]){
+        const el=ctDom.createElement('Default');
+        el.setAttribute('Extension',ext);el.setAttribute('ContentType',EXT_CT[ext]);
+        ctDom.documentElement.appendChild(el);exts.add(ext);
+      }
+    });
+    zip.file('[Content_Types].xml',new XMLSerializer().serializeToString(ctDom));
+  }
+
+  return await zip.generateAsync({
+    type:'blob',
+    mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+  });
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// DOWNLOAD
+// ════════════════════════════════════════════════════════════════════════
+function trig(blob,fname){
+  const u=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=u;a.download=fname;a.click();
+  URL.revokeObjectURL(u);
+}
+
+async function dlNow(){
+  if(!curSel){bn('genSt','err','Generate first.');return;}
+  const btn=document.getElementById('dlPrevBtn');
+  btn.disabled=true;btn.innerHTML='<span class="sp"></span> Generating\u2026';
+  try{
+    const blob=await generateDocx(curSel);
+    const code=(QB.meta.course_code||'QP').replace(/\s/g,'_');
+    trig(blob,code+'_IA_QP.docx');
+    bn('genSt','ok','\u2b07\ufe0f Downloaded successfully!');
+  }catch(e){bn('genSt','err',e.message);console.error(e);}
+  btn.disabled=false;btn.innerHTML='&#11015; Download DOCX';
+}
+
+async function dlFinal(){
+  if(!curSel){alert('No selection. Please generate first.');return;}
+  const btn=document.getElementById('dlFinalBtn');
+  btn.disabled=true;btn.innerHTML='<span class="sp"></span> Generating\u2026';
+  try{
+    const blob=await generateDocx(curSel);
+    const code=(QB.meta.course_code||'QP').replace(/\s/g,'_');
+    trig(blob,code+'_IA_QP.docx');
+    bn('dlSt','ok','\u2b07\ufe0f '+code+'_IA_QP.docx downloaded!');
+  }catch(e){bn('dlSt','err',e.message);console.error(e);}
+  btn.disabled=false;btn.innerHTML='&#11015; Download Question Paper (.docx)';
+}
+
+// ════════════════════════════════════════════════════════════════════════
+// RESET
+// ════════════════════════════════════════════════════════════════════════
+function resetAll(){
+  qbFile=null;tplFile=null;tplBytes=null;curSel=null;
+  QB={meta:{},cos:[],partA:[],partB:[],partC:[],rels:{},media:{}};
+  ['qbz','tpz'].forEach(id=>document.getElementById(id).classList.remove('ok','drag'));
+  document.getElementById('qbi').textContent='\uD83D\uDCC4';
+  document.getElementById('qbh').innerHTML='Drop QB .docx or click to browse';
+  document.getElementById('tpi').textContent='\uD83D\uDCCB';
+  document.getElementById('tph').innerHTML='Drop Template .docx or click to browse';
+  document.getElementById('uSt').innerHTML='';
+  document.getElementById('parseBtn').disabled=true;
+  ['rbtCard','obeCard','suffCard'].forEach(id=>document.getElementById(id).style.display='none');
+  gs(1);
+}
+
+// Fix step display on load
+document.addEventListener('DOMContentLoaded',()=>{
+  ['s2','s3','s4','s5'].forEach(id=>document.getElementById(id).style.display='none');
+});
+</script>
+</body>
+</html>
